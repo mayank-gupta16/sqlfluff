@@ -4122,23 +4122,30 @@ class FunctionNameSegment(BaseSegment):
     """Function name, including any prefix bits, e.g. project or schema."""
 
     type = "function_name"
-    match_grammar: Matchable = Sequence(
-        # Project name, schema identifier, etc.
-        AnyNumberOf(
-            Sequence(
-                Ref("SingleIdentifierGrammar"),
-                Ref("DotSegment"),
+    match_grammar: Matchable = OneOf(
+        # `IDENTIFIER('catalog.schema.fn')(...)` names the whole function with
+        # an identifier clause.
+        # https://docs.databricks.com/en/sql/language-manual/sql-ref-names-identifier-clause.html
+        Ref("IdentifierClauseSegment"),
+        Sequence(
+            # Project name, schema identifier, etc.
+            AnyNumberOf(
+                Sequence(
+                    Ref("SingleIdentifierGrammar"),
+                    Ref("DotSegment"),
+                ),
+                terminators=[Ref("BracketedSegment")],
             ),
-            terminators=[Ref("BracketedSegment")],
+            # Base function name. `TABLE(...)` is a table argument, not a
+            # function call, and Databricks' function names would otherwise
+            # accept it.
+            Ref(
+                "FunctionNameIdentifierSegment",
+                terminators=[Ref("BracketedSegment")],
+                exclude=Ref.keyword("TABLE"),
+            ),
+            allow_gaps=False,
         ),
-        # Base function name. `TABLE(...)` is a table argument, not a function
-        # call, and Databricks' function names would otherwise accept it.
-        Ref(
-            "FunctionNameIdentifierSegment",
-            terminators=[Ref("BracketedSegment")],
-            exclude=Ref.keyword("TABLE"),
-        ),
-        allow_gaps=False,
     )
 
 
